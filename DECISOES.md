@@ -8,3 +8,4 @@
 - RX e TX independentes, com seleção por série e coordenação exclusiva quando partilham um dispositivo.
 - JSON inicial com `rx.enabled` verdadeiro e `tx.enabled` falso. Bloqueio de TX físico enquanto desativado. Montagem atual exclusiva para RX devido ao LNA externo e validação de TX exclusivamente em simulação.
 - Reutilização do controlador local aprovada, mantendo o hf-radio-pc intacto. Python 3.11 isolado para o protocolo, com comunicação local com o componente SDR em Python 3.10.
+- Fase 2 usa libhackrf diretamente para RX, com seleção por série e TX exclusivamente simulado. O ambiente Python 3.11 isolado comunica por pipes locais. Revisões públicas e versões Python estão fixadas no script de preparação e na lista de requisitos.

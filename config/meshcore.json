@@ -1,0 +1,30 @@
+{
+  "profile": "portugal_433",
+  "frequency_hz": 433375000,
+  "bandwidth_hz": 62500,
+  "spreading_factor": 9,
+  "coding_rate": "4:6",
+  "sync_word": 18,
+  "preamble_symbols": 16,
+  "explicit_header": true,
+  "payload_crc": true,
+  "invert_iq": false,
+  "ldro": false,
+  "radio_sample_rate_hz": 4000000,
+  "modem_sample_rate_hz": 500000,
+  "baseband_filter_hz": 1750000,
+  "tx_padding_samples": 1280,
+  "rx": {
+    "enabled": true,
+    "serial": "0000000000000000d35c68dc2540491f",
+    "lna_gain_db": 16,
+    "vga_gain_db": 16,
+    "rf_amp_enabled": false
+  },
+  "tx": {
+    "enabled": false,
+    "serial": "000000000000000015a863dc2661bc87",
+    "vga_gain_db": 0,
+    "rf_amp_enabled": false
+  }
+}
