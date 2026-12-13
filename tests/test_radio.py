@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from src.configuration import DEFAULT_CONFIG, load_config
 from src.meshcore_module import MeshCoreModule
@@ -50,8 +51,7 @@ class RadioTests(unittest.TestCase):
             radio.send_iq(b"\x00\x01")
         self.assertEqual(self.events, ["rx start"])
 
-    def test_config_cannot_enable_physical_tx(self):
-        self.data["tx"]["enabled"] = True
+    def test_disabled_config_blocks_physical_tx(self):
         self.data["rx"]["enabled"] = False
         radio = MeshCoreModule(self.save())
         radio.start()
@@ -60,6 +60,25 @@ class RadioTests(unittest.TestCase):
         self.assertFalse(radio.get_status()["physical_tx_available"])
         self.assertFalse(radio.get_status()["rx_running"])
         radio.stop()
+
+    def test_rx_serial_cannot_transmit_even_when_tx_enabled(self):
+        self.data["tx"].update(enabled=True, serial=self.data["rx"]["serial"])
+        radio = MeshCoreModule(self.save())
+        with patch("subprocess.run") as process:
+            with self.assertRaises(PermissionError):
+                radio.send_iq(b"\x00\x01")
+            process.assert_not_called()
+
+    def test_enabled_physical_tx_selects_only_the_full_dedicated_serial(self):
+        self.data["tx"]["enabled"] = True
+        radio = MeshCoreModule(self.save())
+        with patch("subprocess.run") as process:
+            self.assertEqual(radio.send_iq(b"\x00\x01"), 1)
+            command = process.call_args.args[0]
+            self.assertEqual(command[:3], ["/usr/bin/hackrf_transfer", "-d",
+                                           "000000000000000015a863dc2661bc87"])
+            self.assertIn("-n", command)
+            self.assertNotIn(self.data["rx"]["serial"], command)
 
     def test_shared_serial_pauses_rx_and_restores_it(self):
         self.data["tx"].update(enabled=True, serial=self.data["rx"]["serial"])

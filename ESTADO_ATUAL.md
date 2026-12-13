@@ -1,11 +1,10 @@
 # Estado atual — 2026-12-13
 
-Fase 1 aprovada e registada no commit `cfe3c85`. Fase 2 aprovada e registada no commit `50fcc6b`. Fase 3 aprovada.
+Fases 1 a 3 aprovadas e registadas em `cfe3c85`, `50fcc6b` e `ff1015c`. Entrega de software da Fase 4 concluída e validada.
 
-- HackRF RX com LNA externo. Série `0000000000000000d35c68dc2540491f`, Board ID 4, firmware v2.0.1 e API 1.08.
-- HackRF reservado a TX futuro. Série `000000000000000015a863dc2661bc87`, firmware 2026.01.3 e API 1.10. TX físico continua bloqueado.
-- A abertura por série e a aquisição IQ física foram validadas no perfil inicial Portugal 433. TX físico bloqueado. Comutação com uma série e operação independente com duas séries validadas em simulação.
-- GNU Radio 3.10.1.1 preservado. O gr-lora_sdr foi compilado e importado localmente com o Python 3.10 e NumPy 1.21.5 do sistema. O meshcore-pi foi importado num subprocesso Python 3.11.14 isolado e testado por comunicação local.
-- A PHY LoRa passou a simulação nos dois perfis. Em Portugal 433, a escuta passiva recebeu seis tramas com CRC válido e observou retransmissões compatíveis com MeshCore. A interpretação de mensagens aguarda a Fase 4.
+- HackRF terminado em `40491f`, firmware v2.0.1 e API 1.08, ligado ao LNA externo e reservado a RX.
+- HackRF terminado em `61bc87`, firmware 2026.01.3 e API 1.10, dedicado a TX. A configuração inicial mantém `tx.enabled = false`. O primeiro ensaio de emissão depende da verificação física da montagem, do isolamento e das condições regulamentares.
+- GNU Radio em Python 3.10 e meshcore-pi num subprocesso Python 3.11.14. A PHY passou a simulação em Portugal 433 e 868. A escuta passiva em Portugal 433 recuperou tramas LoRa e a repetição da captura confirmou uma mensagem MeshCore de `Public`.
+- O launcher `start.sh` prepara o ambiente local, resolve a importação LoRa e inicia RX por defeito. O terminal suporta receção de mensagens e anúncios assinados e envio de texto de canal. A emissão física, a transferência via RF e a confirmação de entrega a um nó independente continuam por ensaiar.
 
-Consultar os relatórios da [Fase 1](logs/reports/fase-1-auditoria.md), da [Fase 2](logs/reports/fase-2-tx-rx.md) e da [Fase 3](logs/reports/fase-3-lora.md).
+Consultar os relatórios da [Fase 1](logs/reports/fase-1-auditoria.md), da [Fase 2](logs/reports/fase-2-tx-rx.md), da [Fase 3](logs/reports/fase-3-lora.md) e da [Fase 4](logs/reports/fase-4-meshcore.md).

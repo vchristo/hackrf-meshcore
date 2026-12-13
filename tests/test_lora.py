@@ -44,3 +44,23 @@ class LoRaTests(unittest.TestCase):
         flow.connect(source, lora_sdr.crc_verif(0, False), sink)
         flow.run()
         self.assertEqual(frames, [LoRaFrame(payload, False)])
+
+    def test_hackrf_iq_quantization_preserves_meshcore_frame(self):
+        from scipy.signal import resample_poly
+
+        from src.lora_tx import encode_radio_iq
+        from src.meshcore_protocol import decode_packet, encode_message
+
+        settings = load_config()
+        payload = encode_message("Teste de IQ", "HackRF")
+        modem = modulate(payload, settings)
+        radio = np.frombuffer(encode_radio_iq(modem, settings), dtype=np.int8).reshape(-1, 2)
+        ratio = settings.radio_sample_rate_hz // settings.modem_sample_rate_hz
+        self.assertEqual(len(radio), len(modem) * ratio)
+        complex_samples = (radio[:, 0].astype(np.float32) + 1j * radio[:, 1]) / 96
+        guard = np.zeros(12288, dtype=np.complex64)
+        recovered = demodulate(
+            np.concatenate((guard, resample_poly(complex_samples, 1, ratio), guard)), settings,
+        )
+        self.assertEqual(recovered, [LoRaFrame(payload, True)])
+        self.assertEqual(decode_packet(recovered[0].payload)["text"], "HackRF: Teste de IQ")

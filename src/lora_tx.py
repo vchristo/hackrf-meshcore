@@ -66,3 +66,15 @@ def modulate(payload, settings, *, timeout=5.0):
     finally:
         flow.stop()
         flow.wait()
+
+
+def encode_radio_iq(samples, settings):
+    """Interpolate modem IQ and quantize for the HackRF signed I/Q format."""
+    from scipy.signal import resample_poly
+
+    ratio = settings.radio_sample_rate_hz // settings.modem_sample_rate_hz
+    interpolated = resample_poly(samples, ratio, 1)
+    iq = np.empty((len(interpolated), 2), dtype=np.int8)
+    iq[:, 0] = np.clip(np.rint(interpolated.real * 96), -128, 127)
+    iq[:, 1] = np.clip(np.rint(interpolated.imag * 96), -128, 127)
+    return iq.tobytes()
