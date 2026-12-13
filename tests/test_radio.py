@@ -62,7 +62,7 @@ class RadioTests(unittest.TestCase):
         radio.stop()
 
     def test_shared_serial_pauses_rx_and_restores_it(self):
-        self.data["tx"]["enabled"] = True
+        self.data["tx"].update(enabled=True, serial=self.data["rx"]["serial"])
         radio = self.simulation()
         radio.start()
         self.assertEqual(radio.send_iq(b"\x00\x01"), 1)
@@ -74,7 +74,7 @@ class RadioTests(unittest.TestCase):
         def fail(_):
             raise OSError("simulated failure")
 
-        self.data["tx"]["enabled"] = True
+        self.data["tx"].update(enabled=True, serial=self.data["rx"]["serial"])
         radio = self.simulation(fail)
         radio.start()
         with self.assertRaises(OSError):
@@ -82,7 +82,7 @@ class RadioTests(unittest.TestCase):
         self.assertTrue(radio.get_status()["rx_running"])
 
     def test_distinct_serials_leave_simulated_rx_running(self):
-        self.data["tx"].update(enabled=True, serial="1" * 32)
+        self.data["tx"]["enabled"] = True
         radio = self.simulation()
         radio.start()
         radio.send_iq(b"\x00\x01")

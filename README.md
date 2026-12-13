@@ -33,3 +33,17 @@ Verifique o subprocesso de protocolo e execute os testes:
 ```
 
 Resultados e limites no [relatório da Fase 2](logs/reports/fase-2-tx-rx.md).
+
+## Receção LoRa na Fase 3
+
+Use o prefixo local da secção anterior e execute:
+
+```bash
+PYTHONPATH="$PWD/.local/gr-lora-prefix/local/lib/python3.10/dist-packages" \
+LD_LIBRARY_PATH="$PWD/.local/gr-lora-prefix/lib/x86_64-linux-gnu" \
+/usr/bin/python3 -s -m src.lora_listen --seconds 180
+```
+
+O terminal mostra UTC, conteúdo hexadecimal e estado do CRC por trama, mais o total de bytes IQ e blocos descartados. As métricas indisponíveis aparecem como `null`. O receptor centra digitalmente o perfil Portugal 433 e abre apenas a série configurada em `rx.serial`. Para testar a cadeia LoRa em memória, use os mesmos caminhos locais com `/usr/bin/python3 -s -m unittest discover -s tests -v`.
+
+O [relatório da Fase 3](logs/reports/fase-3-lora.md) inclui as tramas recebidas.
