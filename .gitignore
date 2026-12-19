@@ -10,3 +10,4 @@ __pycache__/
 # Backups e capturas locais
 *.bak-*
 logs/phy-comparison/
+status_key.h

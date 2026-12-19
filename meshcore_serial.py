@@ -69,6 +69,9 @@ class Radio(threading.Thread):
         self.state = None
         self.deadline = 0
         self.expected_bytes = 0
+        self.status_timestamp = None
+        self.status_deadline = 0
+        self.restore_mode = 'ALL'
 
     def emit(self, kind, value):
         self.events.put((kind, value))
@@ -79,6 +82,21 @@ class Radio(threading.Thread):
     def process_line(self, s, line):
         self.emit('rx', line)
         n = normal(line)
+
+        if self.status_timestamp is not None and line.strip().startswith('HEX:'):
+            try:
+                from src.repeater_status import decode_response
+                raw = bytes.fromhex(line.strip()[4:].strip())
+                report = decode_response(raw, self.status_timestamp)
+                if report is not None:
+                    self.emit('repeater_report', report)
+                    self.end_status(s)
+                    return
+            except Exception as exc:
+                self.emit('info', f'Erro no relatório: {exc}')
+                self.end_status(s)
+                return
+
         if self.state == 'load':
             ack = re.search(r'mensagem carregada\s*:\s*(\d+)\s*bytes', n)
             if ack:
@@ -99,6 +117,13 @@ class Radio(threading.Thread):
     def finish(self, msg):
         self.state = None
         self.emit('info', msg)
+        if self.status_timestamp is None:
+            self.emit('ready', True)
+
+    def end_status(self, s):
+        self.write(s, self.restore_mode)
+        self.status_timestamp = None
+        self.state = None
         self.emit('ready', True)
 
     def run(self):
@@ -121,7 +146,22 @@ class Radio(threading.Thread):
                         action, value = self.commands.get_nowait()
                     except queue.Empty:
                         action = None
-                    if action == 'packet':
+                    if action == 'repeater_status':
+                        try:
+                            from src.repeater_status import build_request
+                            self.restore_mode = value
+                            timestamp, packet = build_request()
+                            self.status_timestamp = timestamp
+                            self.status_deadline = time.monotonic() + 40
+                            self.write(s, 'DEBUG')
+                            self.expected_bytes = len(packet)
+                            self.write(s, 'LOAD ' + packet.hex().upper())
+                            self.state = 'load'
+                            self.deadline = time.monotonic() + 5
+                        except Exception as exc:
+                            self.emit('info', f'Estado do repetidor: {exc}')
+                            self.end_status(s)
+                    elif action == 'packet':
                         if self.state:
                             self.emit('info', 'Já existe um envio em curso.')
                         else:
@@ -133,6 +173,10 @@ class Radio(threading.Thread):
                             self.emit('info', 'Aguarda o fim do TX antes de enviar comandos.')
                         else:
                             self.write(s, value)
+                    if self.status_timestamp is not None and time.monotonic() > self.status_deadline:
+                        self.emit('info', 'Repetidor: sem resposta válida.')
+                        self.end_status(s)
+
                     if self.state and time.monotonic() > self.deadline:
                         if self.state == 'load':
                             self.finish('Sem confirmação de LOAD. TX não enviado.')
@@ -175,6 +219,11 @@ class Client:
         self.connect_button.pack(side='left')
         for title, cmd in [('Todas', args.all_command or 'ALL'), ('Só para mim', 'ME'), ('Estado', 'STATUS')]:
             ttk.Button(bar, text=title, command=lambda c=cmd: self.command(c)).pack(side='left', padx=4)
+        self.repeater_button = ttk.Button(
+            bar, text='Estado do repetidor',
+            command=self.request_repeater, state='disabled')
+        self.repeater_button.pack(side='left', padx=4)
+
         self.sound = tk.BooleanVar(value=True)
         self.debug = tk.BooleanVar(value=False)
         self.only_me = False
@@ -261,7 +310,58 @@ class Client:
                 self.events.put(('encode_error', (q, text, str(exc))))
         threading.Thread(target=encode, daemon=True).start()
 
+    def request_repeater(self):
+        if not self.connected or not self.ready or self.encoding:
+            return
+
+        self.ready = False
+        self.update_button()
+        self.append('A solicitar estado do repetidor E51C73...', 'info')
+        mode = 'ME' if self.only_me else (self.args.all_command or 'ALL')
+        self.commands.put(('repeater_status', mode))
+
+    def show_repeater_report(self, r):
+        win = tk.Toplevel(self.root)
+        win.title('Estado do repetidor E51C73')
+        win.geometry('460x490')
+
+        frame = ttk.Frame(win, padding=18)
+        frame.pack(fill='both', expand=True)
+
+        ttk.Label(frame, text='REPETIDOR E51C73',
+                  font=('Sans', 16, 'bold')).pack()
+
+        ttk.Label(frame, text='Online — resposta autenticada').pack(pady=5)
+
+        ttk.Label(frame, text=f"{r['battery_v']:.3f} V",
+                  font=('Sans', 28, 'bold')).pack(pady=10)
+
+        rows = [
+            ('Tempo de funcionamento', str(r['uptime']) + ' s'),
+            ('Pacotes recebidos', r['rx']),
+            ('Pacotes transmitidos', r['tx']),
+            ('Duplicados FLOOD', r['flood_duplicates']),
+            ('Mensagens em fila', r['queue']),
+            ('Tempo de emissão', str(r['tx_air_seconds']) + ' s'),
+            ('RSSI do pedido', str(r['rssi']) + ' dBm'),
+            ('SNR do pedido', str(r['snr']) + ' dB'),
+            ('Saltos do pedido', r['request_hops']),
+            ('Saltos da resposta', r['response_hops']),
+        ]
+
+        for label, value in rows:
+            row = ttk.Frame(frame)
+            row.pack(fill='x', pady=4)
+            ttk.Label(row, text=label).pack(side='left')
+            ttk.Label(row, text=str(value)).pack(side='right')
+
+        ttk.Button(frame, text='Fechar',
+                   command=win.destroy).pack(pady=12)
+
     def update_button(self):
+        self.repeater_button.configure(
+            state='normal' if self.connected and self.ready
+            and not self.encoding else 'disabled')
         self.send_button.configure(state='normal' if self.connected and self.ready and not self.encoding else 'disabled')
 
     def alert(self):
@@ -402,6 +502,9 @@ class Client:
 
                 if self.debug.get() or status_line:
                     self.append(value, 'info')
+            elif kind == 'repeater_report':
+                self.show_repeater_report(value)
+                self.append('Relatório do repetidor recebido.', 'info')
             elif kind == 'info':
                 if self.debug.get() or not value.startswith(('Pacote carregado;', 'TX concluído localmente.')):
                     self.append(value, 'info')

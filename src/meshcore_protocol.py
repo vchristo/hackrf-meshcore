@@ -125,7 +125,9 @@ def _handle(request):
         message = f"{sender}: {text}".encode("utf-8")
         packet = MC_GroupText_Outgoing(_channel(request["channel"]), message)
         packet.recompute()
-        return {"payload": bytes(packet.packet).hex()}
+        raw = bytearray(packet.packet)
+        raw[1] = 0x40
+        return {"payload": raw.hex()}
     raise ValueError("Unsupported protocol operation")
 
 
