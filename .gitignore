@@ -6,3 +6,7 @@ __pycache__/
 
 *.csv
 .local/
+
+# Backups e capturas locais
+*.bak-*
+logs/phy-comparison/
